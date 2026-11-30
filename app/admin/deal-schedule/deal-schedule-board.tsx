@@ -92,7 +92,7 @@ function draftFromItem(item?: ScheduleItem, group?: PostingGroup, position?: num
   if (!item) {
     const recurring =
       group?.schedule_type === "hourly" && position !== undefined
-        ? recurringDailySlot(group.slug, position, group.numbered_queue)
+        ? recurringDailySlot(group.slug, position, group.numbered_queue, group.schedule_date)
         : null;
     return recurring
       ? {
@@ -528,7 +528,7 @@ export function DealScheduleBoard({
                 const posted = draft.status === "posted";
                 const recurring =
                   activeGroup.schedule_type === "hourly"
-                    ? recurringDailySlot(activeGroup.slug, position, activeGroup.numbered_queue)
+                    ? recurringDailySlot(activeGroup.slug, position, activeGroup.numbered_queue, activeGroup.schedule_date)
                     : null;
                 const collapsed = mode === "copy" && posted && !expandedPostedKeys.has(key);
                 const label = slotLabel(activeGroup, position);
