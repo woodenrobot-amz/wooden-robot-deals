@@ -21,3 +21,14 @@ test('numbering starts November 14 and preserves stored slot keys', () => {
   assert.equal(recurringDailySlot('dads', 14, true), null);
   assert.equal(recurringDailySlot('woodworking', 14, true).commentText, "Your Daily Deal Roundup!\nAmazon List - https://amzlink.to/az0PcMReHRer7\nLowes' Daily Deals - https://shoplowes.me/45yEA4t");
 });
+
+test('Woodworking Deal #8 roundup changes November 30 only', () => {
+  const oldComment = "Your Daily Deal Roundup!\nAmazon List - https://amzlink.to/az0PcMReHRer7\nLowes' Daily Deals - https://shoplowes.me/45yEA4t";
+  const newComment = "Your Daily Deal Roundup!\nHome Depot - https://mavely.app.link/7bAdD2w887b\nAmazon List - https://link.amazon/B07GYEJne\nLowes' Daily Deals - https://shoplowes.me/45yEA4t\nWalmart Flash Deals - https://walmrt.us/4A2wKwM";
+  for (const [date, expected] of [['2026-11-29', oldComment], ['2026-11-30', newComment], ['2026-12-01', newComment]]) {
+    const [datedGroup] = groupsForScheduleDate([group], date);
+    assert.equal(recurringDailySlot(datedGroup.slug, 14, datedGroup.numbered_queue, datedGroup.schedule_date).commentText, expected);
+    assert.equal(recurringDailySlot('dads', 14, true, date), null);
+    assert.equal(recurringDailySlot('woodworking', 15, true, date), null);
+  }
+});
