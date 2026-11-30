@@ -252,7 +252,7 @@ export async function PUT(request: Request) {
 
   if (existingResult.error) return NextResponse.json({ error: existingResult.error.message }, { status: 500 });
 
-  const isRecurringSlot = isHourly && Boolean(recurringDailySlot(groupResult.data.slug, scheduleHour!, scheduleDate >= NUMBERED_QUEUES_START_DATE));
+  const isRecurringSlot = isHourly && Boolean(recurringDailySlot(groupResult.data.slug, scheduleHour!, scheduleDate >= NUMBERED_QUEUES_START_DATE, scheduleDate));
   const hasComments = comments.some((comment) => comment.commentText || comment.asin);
 
   if (!postBody && !hasComments && status === "planned" && !isRecurringSlot) {

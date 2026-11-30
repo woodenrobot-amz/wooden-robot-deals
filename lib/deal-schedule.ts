@@ -24,6 +24,7 @@ export type PostingGroup = {
   schedule_type: "hourly" | "sequential";
   tracks_post_events: boolean;
   numbered_queue?: boolean;
+  schedule_date?: string;
 };
 
 export type ScheduleStatus = "planned" | "posted";
@@ -83,6 +84,7 @@ export const NUMBERED_QUEUES_START_DATE = "2026-11-14";
 export function groupsForScheduleDate(groups: PostingGroup[], date: string): PostingGroup[] {
   return groups.map((group) => ({
     ...group,
+    schedule_date: date,
     numbered_queue: date >= NUMBERED_QUEUES_START_DATE && group.schedule_type === "hourly",
   }));
 }
@@ -92,13 +94,15 @@ export function scheduleSlotLabel(group: PostingGroup, position: number) {
   return group.schedule_type === "hourly" ? formatScheduleHour(position) : `Deal #${position}`;
 }
 
-export function recurringDailySlot(groupSlug: string, hour: number, numberedQueue = false) {
+export function recurringDailySlot(groupSlug: string, hour: number, numberedQueue = false, scheduleDate = "") {
   if (numberedQueue) {
     return groupSlug === "woodworking" && hour === SCHEDULE_START_HOUR + 7
       ? {
           label: "Daily deal roundup",
           postBody: "",
-          commentText: "Your Daily Deal Roundup!\nAmazon List - https://amzlink.to/az0PcMReHRer7\nLowes' Daily Deals - https://shoplowes.me/45yEA4t",
+          commentText: scheduleDate >= "2026-11-30"
+            ? "Your Daily Deal Roundup!\nHome Depot - https://mavely.app.link/7bAdD2w887b\nAmazon List - https://link.amazon/B07GYEJne\nLowes' Daily Deals - https://shoplowes.me/45yEA4t\nWalmart Flash Deals - https://walmrt.us/4A2wKwM"
+            : "Your Daily Deal Roundup!\nAmazon List - https://amzlink.to/az0PcMReHRer7\nLowes' Daily Deals - https://shoplowes.me/45yEA4t",
         }
       : null;
   }
