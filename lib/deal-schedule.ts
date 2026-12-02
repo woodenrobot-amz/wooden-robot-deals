@@ -114,7 +114,9 @@ export function recurringDailySlot(groupSlug: string, hour: number, numberedQueu
       label: "Daily deal roundup",
       postBody: "Here is your Daily Deal Roundup! Most of these deals last for 24hrs or less. More in the comments!",
       commentText: ROUNDUP_COMMENTS[0],
-      commentTexts: ROUNDUP_COMMENTS,
+      commentTexts: scheduleDate >= "2026-12-03"
+        ? [...ROUNDUP_COMMENTS.slice(0, 3), "Walmart Flash Deals - https://walmrt.us/4kPLdIj"]
+        : ROUNDUP_COMMENTS,
     };
   }
   if (numberedQueue) {
