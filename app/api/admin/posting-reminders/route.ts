@@ -1,4 +1,4 @@
-import { DEFAULT_REMINDER_TIMES, normalizeReminderTimes } from "@/lib/posting-reminder";
+import { DEFAULT_REMINDER_TIMES, DEFAULT_DAD_REMINDER_TIMES, normalizeReminderPreferences } from "@/lib/posting-reminder";
 import { isPushEndpoint, pushConfig } from "@/lib/posting-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -9,9 +9,12 @@ export async function GET() {
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const { data, error } = await supabase.from("posting_reminder_settings")
-    .select("times").eq("user_id", user.id).maybeSingle();
+    .select("times, dad_times, sound_enabled, vibration_enabled").eq("user_id", user.id).maybeSingle();
   if (error) return Response.json({ error: "Could not load the reminder schedule." }, { status: 500 });
-  return Response.json({ times: data?.times ?? DEFAULT_REMINDER_TIMES, publicKey: pushConfig()?.publicKey ?? null });
+  return Response.json({ times: data?.times ?? DEFAULT_REMINDER_TIMES,
+    dadTimes: data?.dad_times ?? DEFAULT_DAD_REMINDER_TIMES,
+    soundEnabled: data?.sound_enabled ?? true, vibrationEnabled: data?.vibration_enabled ?? true,
+    publicKey: pushConfig()?.publicKey ?? null });
 }
 
 export async function PATCH(request: Request) {
@@ -19,12 +22,14 @@ export async function PATCH(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const body = await request.json().catch(() => null);
-  const times = normalizeReminderTimes(body?.times);
-  if (!times) return Response.json({ error: "Use up to 48 valid times in HH:MM format." }, { status: 400 });
+  const preferences = normalizeReminderPreferences(body);
+  if (!preferences) return Response.json({ error: "Use 13 unique Woodworking times and 8–10 unique Dads times." }, { status: 400 });
+  const { times, dadTimes, soundEnabled, vibrationEnabled } = preferences;
   const { error } = await supabase.from("posting_reminder_settings")
-    .upsert({ user_id: user.id, times, updated_at: new Date().toISOString() });
-  if (error) return Response.json({ error: "Could not save the reminder schedule." }, { status: 500 });
-  return Response.json({ times });
+    .upsert({ user_id: user.id, times, dad_times: dadTimes, sound_enabled: soundEnabled,
+      vibration_enabled: vibrationEnabled, updated_at: new Date().toISOString() });
+  if (error) return Response.json({ error: "Could not save the reminder schedules." }, { status: 500 });
+  return Response.json(preferences);
 }
 
 export async function PUT(request: Request) {

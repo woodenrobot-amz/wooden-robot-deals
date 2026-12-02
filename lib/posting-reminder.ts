@@ -19,3 +19,36 @@ export function nextReminderLabel(times: string[], now: number) {
   const [hour, minute] = (next ?? times[0]).split(":").map(Number);
   return `Next reminder ${next ? "today" : "tomorrow"} at ${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"} ET`;
 }
+
+export const DEFAULT_DAD_REMINDER_TIMES = [
+  "08:30", "10:30", "11:30", "12:45", "14:15", "15:45", "17:15", "19:20", "20:40",
+];
+export type ReminderPreferences = {
+  times: string[];
+  dadTimes: string[];
+  soundEnabled: boolean;
+  vibrationEnabled: boolean;
+};
+export const DEFAULT_REMINDER_PREFERENCES: ReminderPreferences = {
+  times: DEFAULT_REMINDER_TIMES, dadTimes: DEFAULT_DAD_REMINDER_TIMES,
+  soundEnabled: true, vibrationEnabled: true,
+};
+export function normalizeReminderPreferences(value: unknown): ReminderPreferences | null {
+  if (!value || typeof value !== "object") return null;
+  const input = value as Record<string, unknown>;
+  const times = normalizeReminderTimes(input.times);
+  const dadTimes = normalizeReminderTimes(input.dadTimes);
+  if (!times || times.length !== 13 || !dadTimes || dadTimes.length < 8 || dadTimes.length > 10 ||
+      typeof input.soundEnabled !== "boolean" || typeof input.vibrationEnabled !== "boolean") return null;
+  return { times, dadTimes, soundEnabled: input.soundEnabled, vibrationEnabled: input.vibrationEnabled };
+}
+export type ReminderGroup = { slug: string; name: string; posted: number; total: number };
+export function reminderNotification(groups: ReminderGroup[]) {
+  const url = (slug: string) => `/admin/deal-schedule?group=${encodeURIComponent(slug)}`;
+  return {
+    title: `${groups.map((group) => group.name).join(" + ")}: time to post`,
+    body: groups.map((group) => `${group.name}: ${group.posted} of ${group.total} posted today`).join(" · "),
+    url: url(groups[0]?.slug ?? "woodworking"),
+    actions: groups.length > 1 ? groups.map((group) => ({ action: group.slug, title: group.name })) : [],
+  };
+}
