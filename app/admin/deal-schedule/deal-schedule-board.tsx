@@ -183,10 +183,12 @@ async function copyText(value: string) {
 
 export function DealScheduleBoard({
   initialDate,
+  initialGroupSlug,
   initialGroups,
   initialItems,
 }: {
   initialDate: string;
+  initialGroupSlug?: string;
   initialGroups: PostingGroup[];
   initialItems: ScheduleItem[];
 }) {
@@ -197,7 +199,7 @@ export function DealScheduleBoard({
   const [sequenceCounts, setSequenceCounts] = useState(() =>
     sequenceCountsFor(initialItems, initialGroups),
   );
-  const [activeGroupId, setActiveGroupId] = useState(initialGroups[0]?.id || "");
+  const [activeGroupId, setActiveGroupId] = useState(initialGroups.find((group) => group.slug === initialGroupSlug)?.id || initialGroups[0]?.id || "");
   const [mode, setMode] = useState<ViewMode>("edit");
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);

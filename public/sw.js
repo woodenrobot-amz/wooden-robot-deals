@@ -75,8 +75,13 @@ self.addEventListener("push", (event) => {
   const data = event.data?.json();
   if (!data?.expiresAt || Date.now() >= Date.parse(data.expiresAt)) return;
 
-  event.waitUntil(self.registration.showNotification("Posting Desk", {
-    body: "Time to post a deal. Your scheduled Posting Desk reminder.",
+  event.waitUntil(self.registration.showNotification(data.title || "Posting Desk", {
+    body: data.body || "Time to post a deal. Your scheduled Posting Desk reminder.",
+    silent: data.soundEnabled === false,
+    ...(data.soundEnabled !== false && data.vibrationEnabled !== false ? { vibrate: [200, 100, 200] } : {}),
+    renotify: true,
+    data: { url: data.url || "/admin/deal-schedule" },
+    actions: data.actions || [],
     icon: "/icons/admin-icon-192.png",
     tag: "posting-desk-reminder",
   }));
@@ -86,7 +91,11 @@ self.addEventListener("notificationclick", (event) => {
   if (event.notification.tag !== "posting-desk-reminder") return;
   event.notification.close();
   event.waitUntil((async () => {
-    const url = new URL("/admin/deal-schedule", self.location.origin).href;
+    const target = event.action === "woodworking" || event.action === "dad-deals"
+      ? `/admin/deal-schedule?group=${event.action}` : event.notification.data?.url || "/admin/deal-schedule";
+    const parsed = new URL(target, self.location.origin);
+    const url = parsed.origin === self.location.origin && parsed.pathname === "/admin/deal-schedule"
+      ? parsed.href : new URL("/admin/deal-schedule", self.location.origin).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const desk = windows.find((client) => client.url === url);
     if (desk) await desk.focus();

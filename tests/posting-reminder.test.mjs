@@ -26,3 +26,27 @@ test('next reminder follows Eastern time in winter, summer and after midnight UT
   assert.equal(nextReminderLabel(DEFAULT_REMINDER_TIMES, Date.parse('2026-11-13T03:00:00Z')), 'Next reminder tomorrow at 7:30 AM ET');
   assert.equal(nextReminderLabel([], Date.now()), 'No reminders scheduled');
 });
+
+test('category schedules keep 13 Woodworking times and 8–10 unique Dads times', () => {
+  const { DEFAULT_REMINDER_PREFERENCES: defaults, normalizeReminderPreferences: normalize } = compiled.exports;
+  assert.equal(defaults.times.length, 13);
+  assert.equal(defaults.dadTimes.length, 9);
+  assert.ok(defaults.dadTimes.every(time => defaults.times.includes(time)));
+  assert.ok(normalize(defaults));
+  assert.equal(normalize({ ...defaults, times: defaults.times.slice(1) }), null);
+  assert.equal(normalize({ ...defaults, dadTimes: defaults.dadTimes.slice(0, 7) }), null);
+  assert.equal(normalize({ ...defaults, dadTimes: Array(9).fill('08:30') }), null);
+  assert.equal(normalize({ ...defaults, soundEnabled: 'true' }), null);
+});
+test('combined notifications include both counts and category actions', () => {
+  const { reminderNotification } = compiled.exports;
+  const groups = [{ slug: 'woodworking', name: 'Woodworking', posted: 6, total: 13 },
+    { slug: 'dad-deals', name: 'Dads', posted: 4, total: 9 }];
+  const notice = reminderNotification(groups);
+  assert.equal(notice.title, 'Woodworking + Dads: time to post');
+  assert.match(notice.body, /Woodworking: 6 of 13 posted today/);
+  assert.match(notice.body, /Dads: 4 of 9 posted today/);
+  assert.deepEqual(notice.actions.map(action => action.action), ['woodworking', 'dad-deals']);
+  assert.equal(reminderNotification([groups[1]]).url, '/admin/deal-schedule?group=dad-deals');
+  assert.deepEqual(reminderNotification([groups[1]]).actions, []);
+});

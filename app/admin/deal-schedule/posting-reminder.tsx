@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DEFAULT_REMINDER_TIMES, nextReminderLabel } from "@/lib/posting-reminder";
+import { DEFAULT_REMINDER_PREFERENCES, normalizeReminderPreferences, nextReminderLabel, type ReminderPreferences } from "@/lib/posting-reminder";
 
 const endpoint = "/api/admin/posting-reminders";
 
@@ -19,8 +19,8 @@ async function saveSubscription(subscription: PushSubscription) {
 
 export function PostingReminder({ revision, showSettings }: { revision: number; showSettings: boolean }) {
   const [now, setNow] = useState(0);
-  const [times, setTimes] = useState<string[]>(DEFAULT_REMINDER_TIMES);
-  const [draft, setDraft] = useState<string[] | null>(null);
+  const [preferences, setPreferences] = useState<ReminderPreferences>(DEFAULT_REMINDER_PREFERENCES);
+  const [draft, setDraft] = useState<ReminderPreferences | null>(null);
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [publicKey, setPublicKey] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export function PostingReminder({ revision, showSettings }: { revision: number; 
         if (!response.ok) throw new Error("Could not load the reminder schedule.");
         const result = await response.json();
         if (controller.signal.aborted) return;
-        setTimes(result.times);
+        setPreferences(result);
         setLoaded(true);
         setPublicKey(result.publicKey);
       } catch {
@@ -116,26 +116,46 @@ export function PostingReminder({ revision, showSettings }: { revision: number; 
     try {
       const response = await fetch(endpoint, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ times: draft ?? times }),
+        body: JSON.stringify(draft ?? preferences),
       });
       if (!response.ok) throw new Error("Could not save the reminder schedule.");
       const result = await response.json();
-      setTimes(result.times);
+      setPreferences(result);
       setDraft(null);
-      setMessage("Daily schedule saved for all your devices.");
+      setMessage("Daily schedules saved for all your devices.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save schedule.");
     } finally { setSaving(false); }
   }
 
-  const timer = loaded && now ? nextReminderLabel(times, now) : "Loading reminder schedule…";
-  const editing = draft ?? times;
+  const editing = draft ?? preferences;
+  const valid = normalizeReminderPreferences(editing);
+  function changeTimes(key: "times" | "dadTimes", times: string[]) {
+    setDraft({ ...editing, [key]: times });
+  }
+  async function testNotification() {
+    setMessage("");
+    try {
+      if (await Notification.requestPermission() !== "granted") throw new Error("Allow notifications first.");
+      const registration = await navigator.serviceWorker.ready;
+      await registration.showNotification("Posting Desk · test", {
+        body: "Test reminder. Sound and vibration follow your phone settings.",
+        icon: "/icons/admin-icon-192.png", tag: "posting-desk-reminder", renotify: true,
+        silent: !editing.soundEnabled,
+        ...(editing.soundEnabled && editing.vibrationEnabled ? { vibrate: [200, 100, 200] } : {}),
+        data: { url: "/admin/deal-schedule?group=woodworking" },
+      } as NotificationOptions);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not show test notification.");
+    }
+  }
 
   if (!showSettings) {
     return (
-      <p className="mt-3 px-1 text-sm tabular-nums text-zinc-400">
-        <span className="font-semibold text-zinc-100">{timer}</span>
-      </p>
+      <div className="mt-3 space-y-1 px-1 text-sm text-zinc-400">
+        <p>Woodworking · {loaded && now ? nextReminderLabel(preferences.times, now) : "Loading…"}</p>
+        <p>Dads · {loaded && now ? nextReminderLabel(preferences.dadTimes, now) : "Loading…"}</p>
+      </div>
     );
   }
 
@@ -143,29 +163,46 @@ export function PostingReminder({ revision, showSettings }: { revision: number; 
     <section className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-400">
       <h2 className="text-base font-bold text-white">Push reminders</h2>
       <p className="mt-1">Daily reminders at your chosen times, regardless of when you last posted. All times are Eastern (EST/EDT), including daylight saving changes.</p>
-      <fieldset disabled={!loaded || saving} className="mt-4">
-        <legend className="font-semibold text-zinc-200">Daily schedule · Eastern time</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {editing.map((time, index) => (
-            <div key={index} className="flex gap-2">
-              <input type="time" aria-label={`Reminder ${index + 1}`} value={time}
-                onChange={(event) => setDraft(editing.map((item, i) => i === index ? event.target.value : item))}
-                className="min-h-11 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-white [color-scheme:dark]" />
-              <button type="button" aria-label={`Remove reminder ${index + 1}`}
-                onClick={() => setDraft(editing.filter((_, i) => i !== index))}
-                className="min-h-11 rounded-lg bg-zinc-800 px-3 text-zinc-200">Remove</button>
+      <fieldset disabled={!loaded || saving} className="mt-4 space-y-5">
+        <legend className="font-semibold text-zinc-200">Daily schedules · Eastern time</legend>
+        {([{ key: "times", name: "Woodworking", target: "13 reminders daily" },
+           { key: "dadTimes", name: "Dads", target: "8–10 reminders daily" }] as const).map(({ key, name, target }) => (
+          <div key={key}>
+            <h3 className="font-semibold text-white">{name} · {editing[key].length} reminders</h3>
+            <p className="mt-1">{target}. Shared times produce one combined alert.</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {editing[key].map((time, index) => (
+                <div key={index} className="flex gap-2">
+                  <input type="time" aria-label={`${name} reminder ${index + 1}`} value={time}
+                    onChange={(event) => changeTimes(key, editing[key].map((item, i) => i === index ? event.target.value : item))}
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-white [color-scheme:dark]" />
+                  {key === "dadTimes" && <button type="button" disabled={editing[key].length <= 8}
+                    aria-label={`Remove ${name} reminder ${index + 1}`}
+                    onClick={() => changeTimes(key, editing[key].filter((_, i) => i !== index))}
+                    className="min-h-11 rounded-lg bg-zinc-800 px-3 text-zinc-200 disabled:opacity-50">Remove</button>}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        {!editing.length && <p className="mt-2">No reminders scheduled. Add a time to resume daily reminders.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" disabled={editing.length >= 48} onClick={() => setDraft([...editing, "12:00"])}
-            className="min-h-11 rounded-lg bg-zinc-800 px-3 text-zinc-200">Add time</button>
-          <button type="button" disabled={!draft || editing.some((time) => !time)} onClick={saveSchedule}
+            {key === "dadTimes" && <button type="button" disabled={editing[key].length >= 10}
+              onClick={() => changeTimes(key, [...editing[key], "12:00"])}
+              className="mt-2 min-h-11 rounded-lg bg-zinc-800 px-3 text-zinc-200 disabled:opacity-50">Add Dads time</button>}
+          </div>
+        ))}
+        <label className="flex min-h-11 items-center gap-3 text-zinc-200">
+          <input type="checkbox" checked={editing.soundEnabled}
+            onChange={(event) => setDraft({ ...editing, soundEnabled: event.target.checked, vibrationEnabled: event.target.checked })} />
+          Sound and vibration
+        </label>
+        <p>Applies across your devices. Your phone/browser controls the sound, volume and vibration. On Android, long-press a reminder and open notification settings to enable sound and vibration. Silent mode and Do Not Disturb still apply.</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={!draft || !valid} onClick={saveSchedule}
             className="min-h-11 rounded-lg bg-emerald-700 px-3 font-semibold text-white disabled:opacity-50">
-            {saving ? "Saving…" : "Save schedule"}</button>
+            {saving ? "Saving…" : "Save schedules"}</button>
           {draft && <button type="button" onClick={() => setDraft(null)} className="min-h-11 px-3">Cancel</button>}
+          {supported && <button type="button" onClick={testNotification}
+            className="min-h-11 rounded-lg bg-zinc-800 px-3 text-zinc-200">Test notification on this device</button>}
         </div>
+        {!valid && <p className="text-amber-300">Choose 13 unique Woodworking times and 8–10 unique Dads times.</p>}
       </fieldset>
       {supported && (
         <button type="button" disabled={busy} onClick={toggleReminders}

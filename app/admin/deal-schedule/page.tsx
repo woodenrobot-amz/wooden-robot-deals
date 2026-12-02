@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function DealSchedulePage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string }>;
+  searchParams: Promise<{ date?: string; group?: string }>;
 }) {
   const supabase = await createClient();
   const {
@@ -53,6 +53,7 @@ export default async function DealSchedulePage({
       <div className="mx-auto max-w-7xl">
         <DealScheduleBoard
           initialDate={selectedDate}
+          initialGroupSlug={params.group}
           initialGroups={groupsForScheduleDate((groups || []) as PostingGroup[], selectedDate)}
           initialItems={(items || []) as ScheduleItem[]}
         />
