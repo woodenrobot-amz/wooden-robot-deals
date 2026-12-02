@@ -94,7 +94,29 @@ export function scheduleSlotLabel(group: PostingGroup, position: number) {
   return group.schedule_type === "hourly" ? formatScheduleHour(position) : `Deal #${position}`;
 }
 
-export function recurringDailySlot(groupSlug: string, hour: number, numberedQueue = false, scheduleDate = "") {
+type RecurringDailySlot = {
+  label: string;
+  postBody: string;
+  commentText: string;
+  commentTexts?: readonly string[];
+};
+
+const ROUNDUP_COMMENTS = [
+  "Home Depot - https://mavely.app.link/7bAdD2w887b",
+  "Amazon List - https://link.amazon/B07GYEJne",
+  "Lowes' Daily Deals - https://shoplowes.me/45yEA4t",
+  "Walmart Flash Deals - https://walmrt.us/4A2wKwM",
+] as const;
+
+export function recurringDailySlot(groupSlug: string, hour: number, numberedQueue = false, scheduleDate = ""): RecurringDailySlot | null {
+  if (numberedQueue && groupSlug === "woodworking" && hour === SCHEDULE_START_HOUR + 7 && scheduleDate >= "2026-12-02") {
+    return {
+      label: "Daily deal roundup",
+      postBody: "Here is your Daily Deal Roundup! Most of these deals last for 24hrs or less. More in the comments!",
+      commentText: ROUNDUP_COMMENTS[0],
+      commentTexts: ROUNDUP_COMMENTS,
+    };
+  }
   if (numberedQueue) {
     return groupSlug === "woodworking" && hour === SCHEDULE_START_HOUR + 7
       ? {

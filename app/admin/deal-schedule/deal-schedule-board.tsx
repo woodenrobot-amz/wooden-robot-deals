@@ -97,7 +97,7 @@ function draftFromItem(item?: ScheduleItem, group?: PostingGroup, position?: num
     return recurring
       ? {
           postBody: recurring.postBody,
-          comments: [{ commentText: recurring.commentText, asin: "" }],
+          comments: (recurring.commentTexts ?? [recurring.commentText]).map((commentText) => ({ commentText, asin: "" })),
           status: "planned",
         }
       : emptyDraft();
