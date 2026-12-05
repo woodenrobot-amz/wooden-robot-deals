@@ -91,9 +91,11 @@ self.addEventListener("notificationclick", (event) => {
   if (event.notification.tag !== "posting-desk-reminder") return;
   event.notification.close();
   event.waitUntil((async () => {
-    const target = event.action === "woodworking" || event.action === "dad-deals"
-      ? `/admin/deal-schedule?group=${event.action}` : event.notification.data?.url || "/admin/deal-schedule";
+    const target = event.notification.data?.url || "/admin/deal-schedule";
     const parsed = new URL(target, self.location.origin);
+    if (event.action === "woodworking" || event.action === "dad-deals") {
+      parsed.searchParams.set("group", event.action);
+    }
     const url = parsed.origin === self.location.origin && parsed.pathname === "/admin/deal-schedule"
       ? parsed.href : new URL("/admin/deal-schedule", self.location.origin).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

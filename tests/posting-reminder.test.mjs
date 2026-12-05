@@ -50,3 +50,17 @@ test('combined notifications include both counts and category actions', () => {
   assert.equal(reminderNotification([groups[1]]).url, '/admin/deal-schedule?group=dad-deals');
   assert.deepEqual(reminderNotification([groups[1]]).actions, []);
 });
+
+test('missed-post followups identify the exact deal and preserve its Eastern schedule date', () => {
+  const { reminderNotification } = compiled.exports;
+  const groups = [
+    { slug: 'woodworking', name: 'Woodworking', posted: 2, total: 13, dealNumber: 3, scheduleDate: '2026-12-05' },
+    { slug: 'dad-deals', name: 'Dads', posted: 1, total: 9, dealNumber: 2, scheduleDate: '2026-12-05' },
+  ];
+  const notice = reminderNotification(groups, true);
+  assert.equal(notice.title, 'Woodworking + Dads: posting follow-up');
+  assert.match(notice.body, /Woodworking Deal #3 is not marked Posted/);
+  assert.match(notice.body, /Dads Deal #2 is not marked Posted/);
+  assert.equal(notice.url, '/admin/deal-schedule?group=woodworking&date=2026-12-05');
+  assert.deepEqual(notice.actions.map(action => action.action), ['woodworking', 'dad-deals']);
+});

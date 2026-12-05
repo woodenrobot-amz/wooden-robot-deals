@@ -42,13 +42,15 @@ export function normalizeReminderPreferences(value: unknown): ReminderPreference
       typeof input.soundEnabled !== "boolean" || typeof input.vibrationEnabled !== "boolean") return null;
   return { times, dadTimes, soundEnabled: input.soundEnabled, vibrationEnabled: input.vibrationEnabled };
 }
-export type ReminderGroup = { slug: string; name: string; posted: number; total: number };
-export function reminderNotification(groups: ReminderGroup[]) {
+export type ReminderGroup = { slug: string; name: string; posted: number; total: number; dealNumber?: number; scheduleDate?: string };
+export function reminderNotification(groups: ReminderGroup[], followup = false) {
   const url = (slug: string) => `/admin/deal-schedule?group=${encodeURIComponent(slug)}`;
   return {
-    title: `${groups.map((group) => group.name).join(" + ")}: time to post`,
-    body: groups.map((group) => `${group.name}: ${group.posted} of ${group.total} posted today`).join(" · "),
-    url: url(groups[0]?.slug ?? "woodworking"),
-    actions: groups.length > 1 ? groups.map((group) => ({ action: group.slug, title: group.name })) : [],
+    title: `${[...new Set(groups.map((group) => group.name))].join(" + ")}: ${followup ? "posting follow-up" : "time to post"}`,
+    body: groups.map((group) => followup
+      ? `${group.name} Deal #${group.dealNumber} is not marked Posted · ${group.posted} of ${group.total} posted`
+      : `${group.name}: ${group.posted} of ${group.total} posted today`).join(" · "),
+    url: url(groups[0]?.slug ?? "woodworking") + (followup && groups[0]?.scheduleDate ? `&date=${groups[0].scheduleDate}` : ""),
+    actions: groups.length > 1 ? [...new Map(groups.map((group) => [group.slug, { action: group.slug, title: group.name }])).values()] : [],
   };
 }
