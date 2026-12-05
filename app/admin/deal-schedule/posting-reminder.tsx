@@ -163,6 +163,7 @@ export function PostingReminder({ revision, showSettings }: { revision: number; 
     <section className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-400">
       <h2 className="text-base font-bold text-white">Push reminders</h2>
       <p className="mt-1">Daily reminders at your chosen times, regardless of when you last posted. All times are Eastern (EST/EDT), including daylight saving changes.</p>
+      <p className="mt-2">One follow-up arrives 10 minutes later unless the matching deal is marked Posted. Times map to Deal #1, #2, and so on within each category; posting early counts too.</p>
       <fieldset disabled={!loaded || saving} className="mt-4 space-y-5">
         <legend className="font-semibold text-zinc-200">Daily schedules · Eastern time</legend>
         {([{ key: "times", name: "Woodworking", target: "13 reminders daily" },

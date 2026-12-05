@@ -5,6 +5,7 @@ import { isPushEndpoint, pushConfig } from "@/lib/posting-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type ClaimedReminder = {
+  followup?: boolean;
   endpoint: string;
   p256dh: string;
   auth: string;
@@ -27,10 +28,15 @@ export async function POST(request: Request) {
   if (!vapidDetails) return Response.json({ error: "Push reminders are unavailable." }, { status: 503 });
 
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("claim_category_posting_reminders");
-  if (error) return Response.json({ error: "Could not claim reminders." }, { status: 500 });
-
-  const results = await Promise.all((data as ClaimedReminder[]).map(async (reminder) => {
+  const claims = await Promise.all([
+    admin.rpc("claim_category_posting_reminders"),
+    admin.rpc("claim_missed_post_followups"),
+  ]);
+  // Deliver successful claims even if the other stream fails, so a partial outage
+  // does not strand already-claimed scheduled alerts.
+  const reminders = claims.flatMap(({ data, error }, index) => error ? [] :
+    (data as ClaimedReminder[] ?? []).map((reminder) => ({ ...reminder, followup: index === 1 })));
+  const results = await Promise.all(reminders.map(async (reminder) => {
     const { endpoint, expires_at: expiresAt } = reminder;
     const ttl = Math.floor((Date.parse(expiresAt) - Date.now()) / 1000);
     if (ttl < 0 || !isPushEndpoint(endpoint)) return false;
@@ -38,7 +44,7 @@ export async function POST(request: Request) {
     try {
       const message = generateRequestDetails(
         { endpoint, keys: { p256dh: reminder.p256dh, auth: reminder.auth } },
-        JSON.stringify({ expiresAt, ...reminderNotification(reminder.groups),
+        JSON.stringify({ expiresAt, ...reminderNotification(reminder.groups, reminder.followup),
           soundEnabled: reminder.sound_enabled, vibrationEnabled: reminder.vibration_enabled }),
         { vapidDetails, TTL: ttl, urgency: "high", topic: "posting-desk" },
       );
@@ -63,7 +69,8 @@ export async function POST(request: Request) {
 
     // Release only the occurrences owned by this attempt; do not erase a newer claim.
     for (const [column, claimedAt] of [
-      ["notified_woodworking_at", reminder.woodworking_at], ["notified_dads_at", reminder.dads_at],
+      [reminder.followup ? "notified_woodworking_followup_at" : "notified_woodworking_at", reminder.woodworking_at],
+      [reminder.followup ? "notified_dads_followup_at" : "notified_dads_at", reminder.dads_at],
     ] as const) {
       if (claimedAt) await admin.from("posting_push_subscriptions").update({ [column]: null })
         .eq("endpoint", endpoint).eq(column, claimedAt);
@@ -71,5 +78,8 @@ export async function POST(request: Request) {
     return false;
   }));
 
-  return Response.json({ sent: results.filter(Boolean).length });
+  const failed = claims.some(({ error }) => error);
+  return Response.json({ sent: results.filter(Boolean).length,
+    ...(failed ? { error: "Could not claim all reminder streams." } : {}),
+  }, { status: failed ? 500 : 200 });
 }
