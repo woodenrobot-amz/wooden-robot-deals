@@ -7,7 +7,7 @@ const source = ts.transpileModule(fs.readFileSync('lib/posting-reminder.ts', 'ut
 }).outputText;
 const compiled = { exports: {} };
 new Function('exports', 'module', source)(compiled.exports, compiled);
-const { DEFAULT_REMINDER_TIMES, normalizeReminderTimes, nextReminderLabel } = compiled.exports;
+const { DEFAULT_REMINDER_TIMES, normalizeReminderTimes, nextReminderLabel, lastScheduledPostLabel } = compiled.exports;
 test('all 13 requested times are present', () => {
   assert.deepEqual(DEFAULT_REMINDER_TIMES, ['07:30','08:30','09:30','10:30','11:30','12:45','14:15','15:45','17:15','19:20','20:00','20:40','21:30']);
 });
@@ -63,4 +63,16 @@ test('missed-post followups identify the exact deal and preserve its Eastern sch
   assert.match(notice.body, /Dads Deal #2 is not marked Posted/);
   assert.equal(notice.url, '/admin/deal-schedule?group=woodworking&date=2026-12-05');
   assert.deepEqual(notice.actions.map(action => action.action), ['woodworking', 'dad-deals']);
+});
+
+test('last scheduled post follows today’s Eastern schedule, independently for each category', () => {
+  const { DEFAULT_DAD_REMINDER_TIMES } = compiled.exports;
+  for (const date of ['2026-12-07T12:45:00Z', '2026-07-12T11:45:00Z']) {
+    assert.equal(lastScheduledPostLabel(DEFAULT_REMINDER_TIMES, Date.parse(date)), 'Last due: 7:30 AM ET');
+    assert.equal(lastScheduledPostLabel(DEFAULT_DAD_REMINDER_TIMES, Date.parse(date)), 'No posts due yet');
+  }
+  assert.equal(lastScheduledPostLabel(DEFAULT_DAD_REMINDER_TIMES, Date.parse('2026-12-07T13:30:00Z')), 'Last due: 8:30 AM ET');
+  assert.equal(lastScheduledPostLabel(DEFAULT_REMINDER_TIMES, Date.parse('2026-12-08T03:00:00Z')), 'Last due: 9:30 PM ET');
+  assert.equal(lastScheduledPostLabel(DEFAULT_REMINDER_TIMES, Date.parse('2026-12-08T05:00:00Z')), 'No posts due yet');
+  assert.equal(lastScheduledPostLabel([], Date.now()), 'No posts due yet');
 });
