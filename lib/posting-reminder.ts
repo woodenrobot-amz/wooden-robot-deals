@@ -10,14 +10,28 @@ export function normalizeReminderTimes(value: unknown): string[] | null {
   return [...new Set(value as string[])].sort();
 }
 
-export function nextReminderLabel(times: string[], now: number) {
-  if (!times.length) return "No reminders scheduled";
-  const current = new Intl.DateTimeFormat("en-GB", {
+function easternTime(now: number) {
+  return new Intl.DateTimeFormat("en-GB", {
     timeZone: REMINDER_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).format(now);
+}
+
+function formatReminderTime(time: string) {
+  const [hour, minute] = time.split(":").map(Number);
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"} ET`;
+}
+
+export function lastScheduledPostLabel(times: string[], now: number) {
+  const current = easternTime(now);
+  const last = [...times].reverse().find((time) => time <= current);
+  return last ? `Last due: ${formatReminderTime(last)}` : "No posts due yet";
+}
+
+export function nextReminderLabel(times: string[], now: number) {
+  if (!times.length) return "No reminders scheduled";
+  const current = easternTime(now);
   const next = times.find((time) => time > current);
-  const [hour, minute] = (next ?? times[0]).split(":").map(Number);
-  return `Next reminder ${next ? "today" : "tomorrow"} at ${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"} ET`;
+  return `Next reminder ${next ? "today" : "tomorrow"} at ${formatReminderTime(next ?? times[0])}`;
 }
 
 export const DEFAULT_DAD_REMINDER_TIMES = [
