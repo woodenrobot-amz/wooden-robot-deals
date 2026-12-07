@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DEFAULT_REMINDER_PREFERENCES, normalizeReminderPreferences, nextReminderLabel, type ReminderPreferences } from "@/lib/posting-reminder";
+import { DEFAULT_REMINDER_PREFERENCES, normalizeReminderPreferences, nextReminderLabel, lastScheduledPostLabel, type ReminderPreferences } from "@/lib/posting-reminder";
 
 const endpoint = "/api/admin/posting-reminders";
 
@@ -153,8 +153,8 @@ export function PostingReminder({ revision, showSettings }: { revision: number; 
   if (!showSettings) {
     return (
       <div className="mt-3 space-y-1 px-1 text-sm text-zinc-400">
-        <p>Woodworking · {loaded && now ? nextReminderLabel(preferences.times, now) : "Loading…"}</p>
-        <p>Dads · {loaded && now ? nextReminderLabel(preferences.dadTimes, now) : "Loading…"}</p>
+        <p>Woodworking · {loaded && now ? `${lastScheduledPostLabel(preferences.times, now)} · ${nextReminderLabel(preferences.times, now)}` : "Loading…"}</p>
+        <p>Dads · {loaded && now ? `${lastScheduledPostLabel(preferences.dadTimes, now)} · ${nextReminderLabel(preferences.dadTimes, now)}` : "Loading…"}</p>
       </div>
     );
   }
