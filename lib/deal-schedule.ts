@@ -110,13 +110,18 @@ const ROUNDUP_COMMENTS = [
 
 export function recurringDailySlot(groupSlug: string, hour: number, numberedQueue = false, scheduleDate = ""): RecurringDailySlot | null {
   if (numberedQueue && groupSlug === "woodworking" && hour === SCHEDULE_START_HOUR + 7 && scheduleDate >= "2026-12-02") {
+    const commentTexts: string[] = [...ROUNDUP_COMMENTS];
+    if (scheduleDate >= "2026-12-03") {
+      commentTexts[3] = "Walmart Flash Deals - https://walmrt.us/4kPLdIj";
+    }
+    if (scheduleDate >= "2026-12-09") {
+      commentTexts[1] = "Amazon List - https://link.amazon/B06kX5uun";
+    }
     return {
       label: "Daily deal roundup",
       postBody: "Here is your Daily Deal Roundup! Most of these deals last for 24hrs or less. More in the comments!",
       commentText: ROUNDUP_COMMENTS[0],
-      commentTexts: scheduleDate >= "2026-12-03"
-        ? [...ROUNDUP_COMMENTS.slice(0, 3), "Walmart Flash Deals - https://walmrt.us/4kPLdIj"]
-        : ROUNDUP_COMMENTS,
+      commentTexts,
     };
   }
   if (numberedQueue) {

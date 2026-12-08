@@ -35,13 +35,14 @@ test('Woodworking Deal #8 roundup changes November 30 only', () => {
 
 test('Woodworking Deal #8 preloads the post and four separate comments from December 2', () => {
   const expectedComments = ["Home Depot - https://mavely.app.link/7bAdD2w887b","Amazon List - https://link.amazon/B07GYEJne","Lowes' Daily Deals - https://shoplowes.me/45yEA4t","Walmart Flash Deals - https://walmrt.us/4A2wKwM"];
-  for (const date of ['2026-12-02', '2026-12-03', '2026-12-04']) {
+  for (const date of ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-08', '2026-12-09', '2026-12-10']) {
     const [datedGroup] = groupsForScheduleDate([group], date);
     const slot = recurringDailySlot(datedGroup.slug, 14, datedGroup.numbered_queue, datedGroup.schedule_date);
     assert.equal(slot.postBody, "Here is your Daily Deal Roundup! Most of these deals last for 24hrs or less. More in the comments!");
-    assert.deepEqual(slot.commentTexts, date >= '2026-12-03'
-      ? [...expectedComments.slice(0, 3), 'Walmart Flash Deals - https://walmrt.us/4kPLdIj']
-      : expectedComments);
+    const datedComments = [...expectedComments];
+    if (date >= '2026-12-03') datedComments[3] = 'Walmart Flash Deals - https://walmrt.us/4kPLdIj';
+    if (date >= '2026-12-09') datedComments[1] = 'Amazon List - https://link.amazon/B06kX5uun';
+    assert.deepEqual(slot.commentTexts, datedComments);
     assert.equal(slot.commentText, expectedComments[0]);
     assert.equal(recurringDailySlot('dads', 14, true, date), null);
     assert.equal(recurringDailySlot('woodworking', 15, true, date), null);
