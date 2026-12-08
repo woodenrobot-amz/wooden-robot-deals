@@ -110,7 +110,7 @@ const ROUNDUP_COMMENTS = [
 
 export function recurringDailySlot(groupSlug: string, hour: number, numberedQueue = false, scheduleDate = ""): RecurringDailySlot | null {
   if (numberedQueue && groupSlug === "woodworking" && hour === SCHEDULE_START_HOUR + 7 && scheduleDate >= "2026-12-02") {
-    const commentTexts = [...ROUNDUP_COMMENTS];
+    const commentTexts: string[] = [...ROUNDUP_COMMENTS];
     if (scheduleDate >= "2026-12-03") {
       commentTexts[3] = "Walmart Flash Deals - https://walmrt.us/4kPLdIj";
     }
