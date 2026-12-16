@@ -111,7 +111,7 @@ const ROUNDUP_COMMENTS = [
 export function recurringDailySlot(groupSlug: string, hour: number, numberedQueue = false, scheduleDate = ""): RecurringDailySlot | null {
   if (numberedQueue && groupSlug === "woodworking" && hour === SCHEDULE_START_HOUR + 7 && scheduleDate >= "2026-12-02") {
     let commentTexts: string[] = [...ROUNDUP_COMMENTS];
-    if (scheduleDate >= "2026-12-16") {
+    if (scheduleDate >= "2026-12-17") {
       commentTexts = [
         "Amazon Curated List\n#ad https://link.amazon/B06kX5uun",
         "Lowes\n#ad #lowespartner\nhttps://shoplowes.me/45yEA4t",
