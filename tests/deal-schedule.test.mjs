@@ -35,7 +35,7 @@ test('Woodworking Deal #8 roundup changes November 30 only', () => {
 
 test('Woodworking Deal #8 preloads the post and four separate comments from December 2', () => {
   const expectedComments = ["Home Depot - https://mavely.app.link/7bAdD2w887b","Amazon List - https://link.amazon/B07GYEJne","Lowes' Daily Deals - https://shoplowes.me/45yEA4t","Walmart Flash Deals - https://walmrt.us/4A2wKwM"];
-  for (const date of ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-08', '2026-12-09', '2026-12-10']) {
+  for (const date of ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-15', '2026-12-16']) {
     const [datedGroup] = groupsForScheduleDate([group], date);
     const slot = recurringDailySlot(datedGroup.slug, 14, datedGroup.numbered_queue, datedGroup.schedule_date);
     assert.equal(slot.postBody, "Here is your Daily Deal Roundup! Most of these deals last for 24hrs or less. More in the comments!");
@@ -50,4 +50,21 @@ test('Woodworking Deal #8 preloads the post and four separate comments from Dece
   const previous = recurringDailySlot('woodworking', 14, true, '2026-12-01');
   assert.equal(previous.postBody, '');
   assert.equal(previous.commentTexts, undefined);
+});
+
+test('Woodworking Deal #8 preloads three disclosed comments from December 17', () => {
+  const expectedComments = [
+    'Amazon Curated List\n#ad https://link.amazon/B06kX5uun',
+    'Lowes\n#ad #lowespartner\nhttps://shoplowes.me/45yEA4t',
+    'Home Depot\n#ad https://mavely.app.link/7bAdD2w887b',
+  ];
+  for (const date of ['2026-12-17', '2026-12-18', '2027-01-01']) {
+    const [datedGroup] = groupsForScheduleDate([group], date);
+    const slot = recurringDailySlot(datedGroup.slug, 14, datedGroup.numbered_queue, datedGroup.schedule_date);
+    assert.equal(slot.postBody, "Here is your Daily Deal Roundup! Most of these deals last for 24hrs or less. More in the comments!");
+    assert.deepEqual(slot.commentTexts, expectedComments);
+    assert.equal(slot.commentText, expectedComments[0]);
+    assert.equal(recurringDailySlot('dads', 14, true, date), null);
+    assert.equal(recurringDailySlot('woodworking', 15, true, date), null);
+  }
 });
