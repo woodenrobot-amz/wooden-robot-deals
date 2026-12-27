@@ -1,3 +1,0 @@
-{
-  "buildCommand": "node scripts/creators-api-field-diagnostic.mjs && npm run build"
-}
