@@ -1,0 +1,38 @@
+name: Deals Finder production smoke check
+on:
+  push:
+    branches: ["diagnostics/deals-finder-live-check"]
+    paths: [".github/workflows/deals-finder-smoke.yml"]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify protected production search proxy
+        env:
+          AUTOMATION_SECRET: ${{ secrets.AUTOMATION_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error, sys
+          url = "https://wooden-robot-deals.vercel.app/api/amazon/search-deals"
+          payload = {"mode":"brand","brand":"DEWALT","keywords":"","category":"ToolsAndHomeImprovement","minDiscount":25,"minHours":0,"page":1}
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl): return None
+          opener = urllib.request.build_opener(NoRedirect)
+          def post(headers):
+              try:
+                  with opener.open(urllib.request.Request(url,json.dumps(payload).encode(),{"Content-Type":"application/json",**headers},method="POST"),timeout=25) as res:
+                      return res.status,json.load(res)
+              except urllib.error.HTTPError as e: return e.code,{}
+              except Exception: return 0,{}
+          anon,_ = post({})
+          print("FINDER_SMOKE anonymous HTTP",anon)
+          secret = os.environ.get("AUTOMATION_SECRET","")
+          if not secret: print("FINDER_SMOKE missing existing proxy credential"); sys.exit(1)
+          status,data = post({"Authorization":"Bearer "+secret})
+          print("FINDER_SMOKE authenticated HTTP",status)
+          if status==200:
+              print("FINDER_SMOKE products returned",data.get("rawCount"),"matched",len(data.get("deals",[])),"more pages",data.get("hasMore"))
+          sys.exit(0 if anon==401 and status==200 else 1)
+          PY
