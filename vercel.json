@@ -1,0 +1,3 @@
+{
+  "buildCommand": "node scripts/deals-finder-live-check.mjs && npm run build"
+}
