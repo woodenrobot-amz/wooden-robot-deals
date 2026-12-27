@@ -35,6 +35,9 @@ jobs:
       - name: Reminder schedule tests
         run: node --test tests/posting-reminder.test.mjs
 
+      - name: Amazon Deals Finder tests
+        run: node --test tests/amazon-deals-finder.test.mjs
+
       - name: Build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
