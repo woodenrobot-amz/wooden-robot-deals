@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { dateInEasternTime, groupsForScheduleDate, type PostingGroup, type ScheduleItem } from "@/lib/deal-schedule";
 import { DealScheduleBoard } from "./deal-schedule-board";
@@ -51,6 +52,9 @@ export default async function DealSchedulePage({
   return (
     <main className="min-h-screen w-full bg-[#090b10] px-3 pb-24 pt-4 text-zinc-100 sm:px-6 sm:pt-6">
       <div className="mx-auto max-w-7xl">
+        <div className="mb-3 flex justify-end">
+          <Link href="/admin/deals-finder" className="rounded-lg border border-amber-500/40 bg-amber-400/10 px-4 py-2 text-sm font-bold text-amber-300 hover:bg-amber-400/20">Amazon Deals Finder →</Link>
+        </div>
         <DealScheduleBoard
           initialDate={selectedDate}
           initialGroupSlug={params.group}

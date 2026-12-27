@@ -4,6 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 
 const adminLinks = [
   {
+    href: "/admin/deals-finder",
+    title: "Amazon Deals Finder",
+    description: "Search live brand discounts and Lightning Deals.",
+  },
+  {
     href: "/admin/deal-schedule",
     title: "Deal Schedule",
     description: "Plan daily posts by hour and copy post or comment text fast.",

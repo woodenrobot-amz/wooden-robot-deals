@@ -1,4 +1,5 @@
 import { isAdminSurface } from "./app-surface";
+import { normalizeSearchItems, type SearchApiItem, type SearchInput, type SearchResult } from "./amazon-deal-search";
 
 type CachedAmazonToken = {
   accessToken: string;
@@ -244,4 +245,56 @@ export async function getAmazonItems(
   }
 
   return items;
+}
+
+export class AmazonSearchError extends Error {
+  constructor(public status: number) {
+    super("Amazon deal search failed");
+  }
+}
+
+// One explicitly requested search page; never writes product data to storage.
+export async function searchAmazonDeals(input: SearchInput): Promise<SearchResult> {
+  if (isAdminSurface && (!process.env.AMAZON_CREDENTIAL_ID || !process.env.AMAZON_SECRET || !process.env.AMAZON_PARTNER_TAG)) {
+    const proxy = new URL(requireEnv("AMAZON_GET_ITEMS_PROXY_URL"));
+    if (proxy.protocol !== "https:" || proxy.pathname !== "/api/amazon/get-items") throw new AmazonSearchError(503);
+    proxy.pathname = "/api/amazon/search-deals";
+    proxy.search = "";
+    proxy.hash = "";
+    const response = await fetch(proxy.toString(), {
+      method: "POST", cache: "no-store", redirect: "error",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${requireEnv("AUTOMATION_SECRET")}` },
+      body: JSON.stringify(input), signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new AmazonSearchError(response.status);
+    return await response.json() as SearchResult;
+  }
+
+  const token = await getAmazonAccessToken();
+  const response = await fetch("https://creatorsapi.amazon/catalog/v1/searchItems", {
+    method: "POST", cache: "no-store",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "x-marketplace": "www.amazon.com" },
+    body: JSON.stringify({
+      marketplace: "www.amazon.com", partnerTag: requireEnv("AMAZON_PARTNER_TAG"),
+      searchIndex: input.category, itemCount: 10, itemPage: input.page, condition: "New",
+      ...(input.brand ? { brand: input.brand } : {}),
+      ...(input.keywords ? { keywords: input.keywords } : {}),
+      ...(input.minDiscount > 0 ? { minSavingPercent: input.minDiscount } : {}),
+      resources: ["images.primary.medium", "itemInfo.title", "itemInfo.byLineInfo",
+        "offersV2.listings.price", "offersV2.listings.availability", "offersV2.listings.type",
+        "offersV2.listings.dealDetails", "offersV2.listings.isBuyBoxWinner"],
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new AmazonSearchError(response.status);
+  const data = await response.json();
+  const items: SearchApiItem[] = Array.isArray(data?.searchResult?.items) ? data.searchResult.items : [];
+  const now = Date.now();
+  const total = data?.searchResult?.totalResultCount;
+  return {
+    deals: normalizeSearchItems(items, input, now),
+    rawCount: items.length, page: input.page,
+    hasMore: input.page < 10 && items.length === 10 && (typeof total !== "number" || total > input.page * 10),
+    checkedAt: new Date(now).toISOString(),
+  };
 }
