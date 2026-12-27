@@ -1,0 +1,79 @@
+name: Creators API field diagnostic
+on:
+  push:
+    branches: ["diagnostics/creators-api-field-check"]
+    paths: [".github/workflows/creators-api-field-diagnostic.yml"]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  field-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check catalog API response schema
+        env:
+          AMAZON_CREDENTIAL_ID: ${{ secrets.AMAZON_CREDENTIAL_ID }}
+          AMAZON_SECRET: ${{ secrets.AMAZON_SECRET }}
+          AMAZON_PARTNER_TAG: ${{ secrets.AMAZON_PARTNER_TAG }}
+          APP_URL: ${{ secrets.APP_URL }}
+          AUTOMATION_SECRET: ${{ secrets.AUTOMATION_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error, sys
+          # No tokens, credentials, ASINs, prices, links, response bodies or product data are logged.
+          # Only HTTP status and whether documented response fields occur.
+          def post(url, body, headers):
+              try:
+                  req=urllib.request.Request(url, json.dumps(body).encode(), headers={"Content-Type":"application/json", **headers}, method="POST")
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      return r.status, json.load(r)
+              except urllib.error.HTTPError as e:
+                  return e.code, {}
+              except Exception:
+                  return 0, {}
+          def env(k): return os.environ.get(k, "")
+          def has(obj, path):
+              for field in path.split("."):
+                  if not isinstance(obj, dict) or field not in obj: return False
+                  obj=obj[field]
+              return obj is not None and obj != "" and obj != [] and obj != {}
+          resources=["images.primary.large","itemInfo.title","itemInfo.byLineInfo","itemInfo.features","itemInfo.productInfo","itemInfo.technicalInfo","itemInfo.externalIds","browseNodeInfo.browseNodes.salesRank","offersV2.listings.price","offersV2.listings.availability","offersV2.listings.dealDetails","offersV2.listings.merchantInfo","offersV2.listings.condition","offersV2.listings.isBuyBoxWinner"]
+          def report(items):
+              listings=[l for i in items for l in (i.get("offersV2") or {}).get("listings", [])]
+              print("Items:",len(items),"Featured listings:",len(listings))
+              for path in ["asin","detailPageURL","itemInfo.title","itemInfo.byLineInfo","itemInfo.features","itemInfo.productInfo","itemInfo.technicalInfo","itemInfo.externalIds","images.primary.large","parentASIN"]:
+                  print(path, sum(has(i,path) for i in items), "/", len(items))
+              print("salesRank",sum(any(has(n,"salesRank") for n in (i.get("browseNodeInfo") or {}).get("browseNodes",[])) for i in items),"/",len(items))
+              for path in ["price.money","price.savingBasis","price.savings","availability","merchantInfo","condition","isBuyBoxWinner","dealDetails","dealDetails.startTime","dealDetails.endTime","dealDetails.percentClaimed","dealDetails.accessType","dealDetails.badge"]:
+                  print(path, sum(has(l,path) for l in listings), "/", len(listings))
+          if all(env(k) for k in ["AMAZON_CREDENTIAL_ID","AMAZON_SECRET","AMAZON_PARTNER_TAG"]):
+              status,tok=post("https://api.amazon.com/auth/o2/token",{"grant_type":"client_credentials","client_id":env("AMAZON_CREDENTIAL_ID"),"client_secret":env("AMAZON_SECRET"),"scope":"creatorsapi::default"},{})
+              print("OAuth HTTP",status)
+              if status==200 and tok.get("access_token"):
+                  h={"Authorization":"Bearer "+tok["access_token"],"x-marketplace":"www.amazon.com"}
+                  common={"marketplace":"www.amazon.com","partnerTag":env("AMAZON_PARTNER_TAG")}
+                  status,s=post("https://creatorsapi.amazon/catalog/v1/searchItems",{**common,"keywords":"cordless drill","searchIndex":"All","minSavingPercent":20,"itemCount":10,"resources":resources},h)
+                  print("SearchItems HTTP",status)
+                  items=(s.get("searchResult") or {}).get("items",[])
+                  if status==200: report(items)
+                  asins=[i.get("asin") for i in items if i.get("asin")][:5] or ["B09B2SBHQK","B09B8V1LZ3"]
+                  status,g=post("https://creatorsapi.amazon/catalog/v1/getItems",{**common,"itemIds":asins,"itemIdType":"ASIN","resources":resources+["parentASIN"]},h)
+                  print("GetItems HTTP",status)
+                  if status==200: report((g.get("itemsResult") or {}).get("items",[]))
+                  sys.exit(0 if status==200 else 1)
+          else:
+              print("Direct catalog credential set not configured in GitHub Actions.")
+          if env("APP_URL") and env("AUTOMATION_SECRET"):
+              url=env("APP_URL").rstrip("/")+"/api/amazon/get-items"
+              if not url.startswith("https://"):
+                  print("Protected proxy URL not HTTPS."); sys.exit(1)
+              status,p=post(url,{"asins":["B09B2SBHQK","B09B8V1LZ3"]},{"Authorization":"Bearer "+env("AUTOMATION_SECRET")})
+              print("Existing protected proxy HTTP",status)
+              items=p.get("items",[])
+              print("Items:",len(items))
+              for field in ["asin","parentAsin","title","brand","imageUrl","currentPrice","displayPrice","availability","affiliateUrl"]:
+                  print(field,sum(has(i,field) for i in items),"/",len(items))
+              print("Extended fields cannot be tested via the existing normalized proxy.")
+              sys.exit(0 if status==200 and items else 1)
+          print("No configured credential path available."); sys.exit(1)
+          PY
